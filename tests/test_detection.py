@@ -130,7 +130,45 @@ def test_detect_frames_uses_source_dimensions_for_original_crop_bounds():
     assert len(source_bounds.frames) == 1
     assert source_bounds.frames[0].crop.right == 101
     assert source_bounds.frames[0].crop.bottom == 101
-    assert source_bounds.warnings == []
+    assert any(warning.code == "crop_clipped" for warning in source_bounds.warnings)
+
+
+def test_detect_frames_maps_preview_edge_to_provided_source_edge_without_margin():
+    image = np.zeros((90, 90, 3), dtype=np.uint16)
+    image[80:90, 80:90] = 40000
+
+    result = detect_frames(
+        image,
+        scale=0.9,
+        config=DetectionConfig(
+            expected_strips=1,
+            start_index=1,
+            min_frame_height=8,
+            margin=0,
+            source_width=101,
+            source_height=101,
+        ),
+    )
+
+    assert len(result.frames) == 1
+    assert result.frames[0].crop.right == 101
+    assert result.frames[0].crop.bottom == 101
+    assert result.warnings == []
+
+
+@pytest.mark.parametrize(
+    ("source_width", "source_height"),
+    [(0, 101), (101, 0), (-1, 101), (101, -1)],
+)
+def test_detect_frames_rejects_non_positive_source_dimensions(source_width: int, source_height: int):
+    image = np.zeros((90, 90, 3), dtype=np.uint16)
+
+    with pytest.raises(ValueError, match="Source dimensions must be positive"):
+        detect_frames(
+            image,
+            scale=0.9,
+            config=DetectionConfig(source_width=source_width, source_height=source_height),
+        )
 
 
 @pytest.mark.parametrize("scale", [0, -1, np.nan, np.inf, -np.inf])

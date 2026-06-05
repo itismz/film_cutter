@@ -61,7 +61,8 @@ def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) ->
             )
             original_detection_box = _preview_box_to_original(
                 CropBox(left=left, top=top, right=right, bottom=bottom),
-                scale,
+                original_width / gray.shape[1],
+                original_height / gray.shape[0],
             )
             original_box, clipped = _expand_original_box(
                 original_detection_box,
@@ -145,16 +146,21 @@ def _preview_margin(margin: int, scale: float) -> int:
     return max(1, round(margin * scale))
 
 
-def _preview_box_to_original(box: CropBox, scale: float) -> CropBox:
+def _preview_box_to_original(box: CropBox, x_ratio: float, y_ratio: float) -> CropBox:
     return CropBox(
-        left=math.floor(box.left / scale),
-        top=math.floor(box.top / scale),
-        right=math.ceil(box.right / scale),
-        bottom=math.ceil(box.bottom / scale),
+        left=math.floor(box.left * x_ratio),
+        top=math.floor(box.top * y_ratio),
+        right=math.ceil(box.right * x_ratio),
+        bottom=math.ceil(box.bottom * y_ratio),
     )
 
 
 def _original_bounds(preview_width: int, preview_height: int, scale: float, config: DetectionConfig) -> tuple[int, int]:
+    if (config.source_width is not None and config.source_width <= 0) or (
+        config.source_height is not None and config.source_height <= 0
+    ):
+        raise ValueError("Source dimensions must be positive")
+
     return (
         config.source_width if config.source_width is not None else round(preview_width / scale),
         config.source_height if config.source_height is not None else round(preview_height / scale),
@@ -170,6 +176,8 @@ def _expand_original_box(box: CropBox, margin: int, width: int, height: int) -> 
         bottom=box.bottom + original_margin,
     )
     clipped = _bounded_box(unclipped.left, unclipped.top, unclipped.right, unclipped.bottom, width, height)
+    if clipped.width <= 0 or clipped.height <= 0:
+        raise ValueError("Crop is outside source bounds")
     return clipped, clipped != unclipped
 
 
