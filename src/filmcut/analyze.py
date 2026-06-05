@@ -9,6 +9,10 @@ from filmcut.manifest import save_manifest
 from filmcut.models import DetectionParams, FilmManifest
 
 
+class AnalyzeError(RuntimeError):
+    pass
+
+
 @dataclass(frozen=True)
 class AnalyzeOptions:
     source: Path
@@ -53,6 +57,9 @@ def analyze_source(options: AnalyzeOptions) -> Path:
             source_height=metadata.height,
         ),
     )
+    if not result.frames:
+        raise AnalyzeError("No usable frames detected")
+
     draw_overlay(preview, result.frames, overlay_path)
     manifest = FilmManifest(
         source_path=str(options.source),
