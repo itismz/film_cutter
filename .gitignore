@@ -6,6 +6,8 @@ __pycache__/
 .venv/
 venv/
 *.pyc
+build/
+*.egg-info/
 
 # Local inputs and generated outputs
 *.tif
