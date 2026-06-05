@@ -46,6 +46,14 @@ def test_read_preview_array_rejects_non_positive_max_size(tmp_path: Path):
         read_preview_array(path, 0)
 
 
+def test_read_preview_array_rejects_unsupported_tiff_axes(tmp_path: Path):
+    path = tmp_path / "volume.tiff"
+    tifffile.imwrite(path, np.zeros((2, 4, 5), dtype=np.uint16), metadata={"axes": "ZYX"})
+
+    with pytest.raises(ValueError, match="Unsupported TIFF axes"):
+        read_preview_array(path, 100)
+
+
 def test_crop_tiff_writes_requested_region(tmp_path: Path):
     source = tmp_path / "source.tiff"
     target = tmp_path / "crop.tiff"
