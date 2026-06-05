@@ -1,9 +1,16 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 import tifffile
 
-from filmcut.imaging import convert_negative_to_positive, crop_tiff, read_tiff_metadata
+from filmcut.imaging import (
+    convert_negative_to_positive,
+    crop_tiff,
+    read_preview_array,
+    read_tiff_metadata,
+    write_positive_tiff,
+)
 from filmcut.models import CropBox
 
 
@@ -31,6 +38,14 @@ def test_read_tiff_metadata_reports_shape_and_bit_depth(tmp_path: Path):
     assert metadata.bit_depth == 16
 
 
+def test_read_preview_array_rejects_non_positive_max_size(tmp_path: Path):
+    path = tmp_path / "sample.tiff"
+    tifffile.imwrite(path, np.zeros((12, 10, 3), dtype=np.uint16))
+
+    with pytest.raises(ValueError, match="max_size must be positive"):
+        read_preview_array(path, 0)
+
+
 def test_crop_tiff_writes_requested_region(tmp_path: Path):
     source = tmp_path / "source.tiff"
     target = tmp_path / "crop.tiff"
@@ -42,3 +57,59 @@ def test_crop_tiff_writes_requested_region(tmp_path: Path):
 
     assert written.shape == (4, 5, 3)
     np.testing.assert_array_equal(written, image[1:5, 2:7])
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        CropBox(left=-1, top=0, right=3, bottom=3),
+        CropBox(left=0, top=-1, right=3, bottom=3),
+        CropBox(left=0, top=0, right=11, bottom=3),
+        CropBox(left=0, top=0, right=3, bottom=9),
+        CropBox(left=3, top=0, right=3, bottom=3),
+        CropBox(left=0, top=3, right=3, bottom=3),
+    ],
+)
+def test_crop_tiff_rejects_invalid_crop_boxes(tmp_path: Path, box: CropBox):
+    source = tmp_path / "source.tiff"
+    target = tmp_path / "crop.tiff"
+    tifffile.imwrite(source, np.zeros((8, 10, 3), dtype=np.uint16))
+
+    with pytest.raises(ValueError):
+        crop_tiff(source, box, target)
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        CropBox(left=-1, top=0, right=3, bottom=3),
+        CropBox(left=0, top=-1, right=3, bottom=3),
+        CropBox(left=0, top=0, right=11, bottom=3),
+        CropBox(left=0, top=0, right=3, bottom=9),
+        CropBox(left=3, top=0, right=3, bottom=3),
+        CropBox(left=0, top=3, right=3, bottom=3),
+    ],
+)
+def test_write_positive_tiff_rejects_invalid_crop_boxes(tmp_path: Path, box: CropBox):
+    source = tmp_path / "source.tiff"
+    target = tmp_path / "positive.tiff"
+    tifffile.imwrite(source, np.zeros((8, 10, 3), dtype=np.uint16))
+
+    with pytest.raises(ValueError):
+        write_positive_tiff(source, box, target)
+
+
+def test_planar_rgb_tiff_metadata_and_crop_use_image_axes(tmp_path: Path):
+    source = tmp_path / "planar.tiff"
+    target = tmp_path / "crop.tiff"
+    image = np.arange(3 * 4 * 5, dtype=np.uint16).reshape((3, 4, 5))
+    tifffile.imwrite(source, image, photometric="rgb", planarconfig="separate")
+
+    metadata = read_tiff_metadata(source)
+    crop_tiff(source, CropBox(left=1, top=1, right=4, bottom=3), target)
+    written = tifffile.imread(target)
+
+    assert metadata.width == 5
+    assert metadata.height == 4
+    assert written.shape == (2, 3, 3)
+    np.testing.assert_array_equal(written, np.moveaxis(image, 0, -1)[1:3, 1:4])
