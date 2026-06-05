@@ -47,29 +47,58 @@ def test_detect_frames_warns_when_expected_strip_count_differs():
     assert any(warning.code == "strip_count_mismatch" for warning in result.warnings)
 
 
-def test_detect_frames_scales_margin_from_original_pixels_to_preview_pixels():
+def test_detect_frames_scales_down_preview_and_preserves_original_pixel_margin():
     image = _max_pool_half(make_two_strip_negative_scan())
     result = detect_frames(
         image,
         scale=0.5,
-        config=DetectionConfig(expected_strips=2, start_index=10, min_frame_height=35, margin=4),
+        config=DetectionConfig(expected_strips=2, start_index=10, min_frame_height=35, margin=5),
     )
 
-    assert len(result.frames) == 4
+    assert len(result.frames) == 6
+    assert [frame.index for frame in result.frames] == [10, 11, 12, 13, 14, 15]
+    assert [frame.strip_index for frame in result.frames] == [0, 0, 0, 1, 1, 1]
 
     first = result.frames[0]
-    assert first.index == 10
-    assert first.strip_index == 0
-    assert first.preview_crop == CropBox(left=3, top=34, right=37, bottom=66)
-    assert first.crop == CropBox(left=6, top=68, right=74, bottom=132)
+    assert first.crop == CropBox(left=5, top=5, right=75, bottom=65)
     assert first.negative_name == "0010_neg.tiff"
     assert first.positive_name == "0010.tiff"
 
-    top_edge = result.frames[2]
-    assert top_edge.index == 12
-    assert top_edge.strip_index == 1
-    assert top_edge.preview_crop == CropBox(left=48, top=2, right=82, bottom=33)
-    assert top_edge.crop == CropBox(left=96, top=4, right=164, bottom=66)
+    middle = result.frames[1]
+    assert middle.crop == CropBox(left=5, top=67, right=75, bottom=133)
+    assert middle.negative_name == "0011_neg.tiff"
+    assert middle.positive_name == "0011.tiff"
+
+    last = result.frames[-1]
+    assert last.crop == CropBox(left=95, top=145, right=165, bottom=205)
+    assert last.negative_name == "0015_neg.tiff"
+    assert last.positive_name == "0015.tiff"
+
+
+def test_detect_frames_applies_fractional_scale_margin_in_original_pixels():
+    image = np.zeros((20, 20, 3), dtype=np.uint16)
+    image[4:14, 5:15] = 40000
+
+    result = detect_frames(
+        image,
+        scale=0.1,
+        config=DetectionConfig(expected_strips=1, start_index=1, min_frame_height=20, margin=1),
+    )
+
+    assert len(result.frames) == 1
+    assert result.frames[0].crop == CropBox(left=49, top=29, right=151, bottom=151)
+    assert result.warnings == []
+
+
+def test_detect_frames_warns_when_original_margin_is_clipped():
+    image = make_two_strip_negative_scan()
+    result = detect_frames(
+        image,
+        scale=1.0,
+        config=DetectionConfig(expected_strips=2, start_index=1, min_frame_height=35, margin=20),
+    )
+
+    assert any(warning.code == "crop_clipped" and warning.frame_index == 1 for warning in result.warnings)
 
 
 def test_detect_frames_rejects_non_positive_scale_before_detecting_frames():

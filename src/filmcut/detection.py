@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -29,6 +30,8 @@ def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) ->
 
     gray = _normalize_gray(preview)
     strips = _find_runs(_column_signal(gray) > config.strip_threshold, min_length=max(8, gray.shape[1] // 30))
+    original_width = round(gray.shape[1] / scale)
+    original_height = round(gray.shape[0] / scale)
     warnings: list[FilmWarning] = []
     if len(strips) != config.expected_strips:
         warnings.append(
@@ -44,7 +47,7 @@ def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) ->
     for strip_index, (left, right) in enumerate(strips):
         strip_gray = gray[:, left:right]
         row_signal = _row_signal(strip_gray)
-        active = row_signal > max(config.separator_threshold, float(np.percentile(row_signal, 35)))
+        active = row_signal >= max(config.separator_threshold, float(np.percentile(row_signal, 35)))
         row_runs = _find_runs(active, min_length=max(5, int(config.min_frame_height * scale)))
         for top, bottom in row_runs:
             preview_box = _bounded_box(
@@ -55,7 +58,24 @@ def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) ->
                 gray.shape[1],
                 gray.shape[0],
             )
-            original_box = _scale_box(preview_box, scale)
+            original_detection_box = _preview_box_to_original(
+                CropBox(left=left, top=top, right=right, bottom=bottom),
+                scale,
+            )
+            original_box, clipped = _expand_original_box(
+                original_detection_box,
+                config.margin,
+                original_width,
+                original_height,
+            )
+            if clipped:
+                warnings.append(
+                    FilmWarning(
+                        code="crop_clipped",
+                        message=f"Frame {next_index} crop clipped to image bounds",
+                        frame_index=next_index,
+                    )
+                )
             confidence = _confidence(row_signal, top, bottom)
             frames.append(
                 FilmFrame(
@@ -124,15 +144,25 @@ def _preview_margin(margin: int, scale: float) -> int:
     return max(1, round(margin * scale))
 
 
-def _scale_box(box: CropBox, scale: float) -> CropBox:
-    if scale <= 0:
-        raise ValueError("Scale must be positive")
+def _preview_box_to_original(box: CropBox, scale: float) -> CropBox:
     return CropBox(
-        left=round(box.left / scale),
-        top=round(box.top / scale),
-        right=round(box.right / scale),
-        bottom=round(box.bottom / scale),
+        left=math.floor(box.left / scale),
+        top=math.floor(box.top / scale),
+        right=math.ceil(box.right / scale),
+        bottom=math.ceil(box.bottom / scale),
     )
+
+
+def _expand_original_box(box: CropBox, margin: int, width: int, height: int) -> tuple[CropBox, bool]:
+    original_margin = max(0, margin)
+    unclipped = CropBox(
+        left=box.left - original_margin,
+        top=box.top - original_margin,
+        right=box.right + original_margin,
+        bottom=box.bottom + original_margin,
+    )
+    clipped = _bounded_box(unclipped.left, unclipped.top, unclipped.right, unclipped.bottom, width, height)
+    return clipped, clipped != unclipped
 
 
 def _confidence(signal: np.ndarray, top: int, bottom: int) -> float:
