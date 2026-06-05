@@ -1,0 +1,40 @@
+from pathlib import Path
+
+import numpy as np
+import tifffile
+
+from filmcut.imaging import convert_negative_to_positive, crop_tiff, read_tiff_metadata
+from filmcut.models import CropBox
+
+
+def test_convert_negative_to_positive_inverts_and_stretches_uint16():
+    crop = np.array([[[0, 1000, 65535], [65535, 1000, 0]]], dtype=np.uint16)
+    positive = convert_negative_to_positive(crop)
+
+    assert positive.dtype == np.uint16
+    assert positive.shape == crop.shape
+    assert positive[0, 0, 0] > positive[0, 1, 0]
+
+
+def test_read_tiff_metadata_reports_shape_and_bit_depth(tmp_path: Path):
+    path = tmp_path / "sample.tiff"
+    tifffile.imwrite(path, np.zeros((12, 10, 3), dtype=np.uint16))
+
+    metadata = read_tiff_metadata(path)
+
+    assert metadata.width == 10
+    assert metadata.height == 12
+    assert metadata.bit_depth == 16
+
+
+def test_crop_tiff_writes_requested_region(tmp_path: Path):
+    source = tmp_path / "source.tiff"
+    target = tmp_path / "crop.tiff"
+    image = np.arange(8 * 10 * 3, dtype=np.uint16).reshape((8, 10, 3))
+    tifffile.imwrite(source, image)
+
+    crop_tiff(source, CropBox(left=2, top=1, right=7, bottom=5), target)
+    written = tifffile.imread(target)
+
+    assert written.shape == (4, 5, 3)
+    np.testing.assert_array_equal(written, image[1:5, 2:7])
