@@ -1,6 +1,6 @@
 import pytest
 
-from filmcut.cli import build_parser
+from filmcut.cli import build_parser, main
 
 
 def test_analyze_parser_accepts_required_arguments():
@@ -32,3 +32,19 @@ def test_preview_parser_accepts_manifest_path():
 def test_parser_rejects_missing_command():
     with pytest.raises(SystemExit):
         build_parser().parse_args([])
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["analyze", "001.tiff", "--out", "runs/001"],
+        ["preview", "runs/001/frames.json", "--no-open"],
+        ["export", "001.tiff", "--frames", "runs/001/frames.json", "--out", "output"],
+    ],
+)
+def test_main_rejects_unimplemented_commands(argv, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        main(argv)
+
+    assert exc_info.value.code == 2
+    assert "not implemented" in capsys.readouterr().err
