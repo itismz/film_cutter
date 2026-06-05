@@ -79,6 +79,48 @@ def test_analyze_source_raises_when_no_frames_are_detected(tmp_path: Path):
     assert not (out_dir / "frames.json").exists()
 
 
+def test_analyze_source_removes_stale_outputs_when_rerun_detects_no_frames(tmp_path: Path):
+    good_source = tmp_path / "scan.tiff"
+    blank_source = tmp_path / "blank.tiff"
+    out_dir = tmp_path / "runs" / "scan"
+    tifffile.imwrite(good_source, make_two_strip_negative_scan())
+    tifffile.imwrite(blank_source, np.zeros((80, 80, 3), dtype=np.uint16))
+
+    analyze_source(
+        AnalyzeOptions(
+            source=good_source,
+            out_dir=out_dir,
+            expected_strips=2,
+            start_index=1,
+            min_frame_height=35,
+            margin=2,
+            strip_threshold=0.08,
+            separator_threshold=0.12,
+            preview_max_size=240,
+        )
+    )
+    assert (out_dir / "frames.json").exists()
+    assert (out_dir / "overlay.png").exists()
+
+    with pytest.raises(AnalyzeError, match="No usable frames detected"):
+        analyze_source(
+            AnalyzeOptions(
+                source=blank_source,
+                out_dir=out_dir,
+                expected_strips=2,
+                start_index=1,
+                min_frame_height=35,
+                margin=2,
+                strip_threshold=0.08,
+                separator_threshold=0.12,
+                preview_max_size=80,
+            )
+        )
+
+    assert not (out_dir / "frames.json").exists()
+    assert not (out_dir / "overlay.png").exists()
+
+
 def test_analyze_source_uses_source_dimensions_for_downsampled_crops(tmp_path: Path):
     source = tmp_path / "edge.tiff"
     out_dir = tmp_path / "runs" / "edge"

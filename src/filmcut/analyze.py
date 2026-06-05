@@ -32,6 +32,7 @@ def analyze_source(options: AnalyzeOptions) -> Path:
     preview, scale = read_preview_array(options.source, options.preview_max_size)
     preview_path = options.out_dir / "preview.png"
     overlay_path = options.out_dir / "overlay.png"
+    manifest_path = options.out_dir / "frames.json"
     save_preview_png(preview, preview_path)
 
     params = DetectionParams(
@@ -58,6 +59,8 @@ def analyze_source(options: AnalyzeOptions) -> Path:
         ),
     )
     if not result.frames:
+        manifest_path.unlink(missing_ok=True)
+        overlay_path.unlink(missing_ok=True)
         raise AnalyzeError("No usable frames detected")
 
     draw_overlay(preview, result.frames, overlay_path)
@@ -71,6 +74,5 @@ def analyze_source(options: AnalyzeOptions) -> Path:
         warnings=result.warnings,
         frames=result.frames,
     )
-    manifest_path = options.out_dir / "frames.json"
     save_manifest(manifest, manifest_path)
     return manifest_path

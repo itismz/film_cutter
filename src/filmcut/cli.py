@@ -37,22 +37,27 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "analyze":
         from pathlib import Path
+        import sys
 
-        from filmcut.analyze import AnalyzeOptions, analyze_source
+        from filmcut.analyze import AnalyzeError, AnalyzeOptions, analyze_source
 
-        manifest_path = analyze_source(
-            AnalyzeOptions(
-                source=Path(args.source),
-                out_dir=Path(args.out),
-                expected_strips=args.expected_strips,
-                start_index=args.start_index,
-                min_frame_height=args.min_frame_height,
-                margin=args.margin,
-                strip_threshold=args.strip_threshold,
-                separator_threshold=args.separator_threshold,
-                preview_max_size=args.preview_max_size,
+        try:
+            manifest_path = analyze_source(
+                AnalyzeOptions(
+                    source=Path(args.source),
+                    out_dir=Path(args.out),
+                    expected_strips=args.expected_strips,
+                    start_index=args.start_index,
+                    min_frame_height=args.min_frame_height,
+                    margin=args.margin,
+                    strip_threshold=args.strip_threshold,
+                    separator_threshold=args.separator_threshold,
+                    preview_max_size=args.preview_max_size,
+                )
             )
-        )
+        except AnalyzeError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
         print(f"Wrote {manifest_path}")
         return 0
     parser.error(f"Command is not implemented yet: {args.command}")

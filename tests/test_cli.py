@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from filmcut.analyze import AnalyzeOptions
+from filmcut.analyze import AnalyzeError, AnalyzeOptions
 from filmcut.cli import build_parser, main
 
 
@@ -83,6 +83,21 @@ def test_main_runs_analyze_command(monkeypatch, capsys, tmp_path):
     assert options.separator_threshold == 0.3
     assert options.preview_max_size == 240
     assert capsys.readouterr().out == f"Wrote {manifest_path}\n"
+
+
+def test_main_reports_analyze_error_without_traceback(monkeypatch, capsys):
+    def fake_analyze_source(options):
+        raise AnalyzeError("No usable frames detected")
+
+    monkeypatch.setattr("filmcut.analyze.analyze_source", fake_analyze_source)
+
+    exit_code = main(["analyze", "blank.tiff", "--out", "runs/blank"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "No usable frames detected" in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
 
 
 @pytest.mark.parametrize(
