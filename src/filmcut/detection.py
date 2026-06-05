@@ -24,6 +24,9 @@ class DetectionResult:
 
 
 def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) -> DetectionResult:
+    if scale <= 0:
+        raise ValueError("Scale must be positive")
+
     gray = _normalize_gray(preview)
     strips = _find_runs(_column_signal(gray) > config.strip_threshold, min_length=max(8, gray.shape[1] // 30))
     warnings: list[FilmWarning] = []
@@ -37,6 +40,7 @@ def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) ->
 
     frames: list[FilmFrame] = []
     next_index = config.start_index
+    preview_margin = _preview_margin(config.margin, scale)
     for strip_index, (left, right) in enumerate(strips):
         strip_gray = gray[:, left:right]
         row_signal = _row_signal(strip_gray)
@@ -44,10 +48,10 @@ def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) ->
         row_runs = _find_runs(active, min_length=max(5, int(config.min_frame_height * scale)))
         for top, bottom in row_runs:
             preview_box = _bounded_box(
-                left - config.margin,
-                top - config.margin,
-                right + config.margin,
-                bottom + config.margin,
+                left - preview_margin,
+                top - preview_margin,
+                right + preview_margin,
+                bottom + preview_margin,
                 gray.shape[1],
                 gray.shape[0],
             )
@@ -112,6 +116,12 @@ def _bounded_box(left: int, top: int, right: int, bottom: int, width: int, heigh
         right=min(width, right),
         bottom=min(height, bottom),
     )
+
+
+def _preview_margin(margin: int, scale: float) -> int:
+    if margin <= 0:
+        return 0
+    return max(1, round(margin * scale))
 
 
 def _scale_box(box: CropBox, scale: float) -> CropBox:
