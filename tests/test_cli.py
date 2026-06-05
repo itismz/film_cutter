@@ -1,5 +1,8 @@
+from pathlib import Path
+
 import pytest
 
+from filmcut.analyze import AnalyzeOptions
 from filmcut.cli import build_parser, main
 
 
@@ -34,10 +37,57 @@ def test_parser_rejects_missing_command():
         build_parser().parse_args([])
 
 
+def test_main_runs_analyze_command(monkeypatch, capsys, tmp_path):
+    manifest_path = tmp_path / "runs" / "001" / "frames.json"
+    captured = {}
+
+    def fake_analyze_source(options):
+        captured["options"] = options
+        return manifest_path
+
+    monkeypatch.setattr("filmcut.analyze.analyze_source", fake_analyze_source)
+
+    exit_code = main(
+        [
+            "analyze",
+            "001.tiff",
+            "--out",
+            "runs/001",
+            "--expected-strips",
+            "3",
+            "--start-index",
+            "9",
+            "--min-frame-height",
+            "35",
+            "--margin",
+            "2",
+            "--strip-threshold",
+            "0.2",
+            "--separator-threshold",
+            "0.3",
+            "--preview-max-size",
+            "240",
+        ]
+    )
+
+    options = captured["options"]
+    assert exit_code == 0
+    assert isinstance(options, AnalyzeOptions)
+    assert options.source == Path("001.tiff")
+    assert options.out_dir == Path("runs/001")
+    assert options.expected_strips == 3
+    assert options.start_index == 9
+    assert options.min_frame_height == 35
+    assert options.margin == 2
+    assert options.strip_threshold == 0.2
+    assert options.separator_threshold == 0.3
+    assert options.preview_max_size == 240
+    assert capsys.readouterr().out == f"Wrote {manifest_path}\n"
+
+
 @pytest.mark.parametrize(
     "argv",
     [
-        ["analyze", "001.tiff", "--out", "runs/001"],
         ["preview", "runs/001/frames.json", "--no-open"],
         ["export", "001.tiff", "--frames", "runs/001/frames.json", "--out", "output"],
     ],

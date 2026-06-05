@@ -35,5 +35,25 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "analyze":
+        from pathlib import Path
+
+        from filmcut.analyze import AnalyzeOptions, analyze_source
+
+        manifest_path = analyze_source(
+            AnalyzeOptions(
+                source=Path(args.source),
+                out_dir=Path(args.out),
+                expected_strips=args.expected_strips,
+                start_index=args.start_index,
+                min_frame_height=args.min_frame_height,
+                margin=args.margin,
+                strip_threshold=args.strip_threshold,
+                separator_threshold=args.separator_threshold,
+                preview_max_size=args.preview_max_size,
+            )
+        )
+        print(f"Wrote {manifest_path}")
+        return 0
     parser.error(f"Command is not implemented yet: {args.command}")
     return 2
