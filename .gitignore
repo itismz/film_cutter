@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.pyc
+
+# Local inputs and generated outputs
+*.tif
+*.tiff
+runs/
+output/
+exports/
+
+# Superpowers visual companion state
+.superpowers/
+
+# macOS
+.DS_Store
+
