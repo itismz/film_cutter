@@ -8,12 +8,16 @@ from filmcut.models import CropBox
 
 
 def test_convert_negative_to_positive_inverts_and_stretches_uint16():
-    crop = np.array([[[0, 1000, 65535], [65535, 1000, 0]]], dtype=np.uint16)
+    inverted_values = np.arange(10000, 20100, 100, dtype=np.uint16)
+    crop = (np.iinfo(np.uint16).max - inverted_values).reshape((1, 101, 1))
     positive = convert_negative_to_positive(crop)
 
     assert positive.dtype == np.uint16
     assert positive.shape == crop.shape
-    assert positive[0, 0, 0] > positive[0, 1, 0]
+    assert positive[0, 0, 0] == 0
+    assert positive[0, -1, 0] == 65535
+    assert positive.min() == 0
+    assert positive.max() == 65535
 
 
 def test_read_tiff_metadata_reports_shape_and_bit_depth(tmp_path: Path):
