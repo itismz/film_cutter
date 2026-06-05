@@ -101,8 +101,41 @@ def test_detect_frames_warns_when_original_margin_is_clipped():
     assert any(warning.code == "crop_clipped" and warning.frame_index == 1 for warning in result.warnings)
 
 
-def test_detect_frames_rejects_non_positive_scale_before_detecting_frames():
+def test_detect_frames_uses_source_dimensions_for_original_crop_bounds():
+    image = np.zeros((90, 90, 3), dtype=np.uint16)
+    image[80:90, 80:90] = 40000
+
+    inferred_bounds = detect_frames(
+        image,
+        scale=0.9,
+        config=DetectionConfig(expected_strips=1, start_index=1, min_frame_height=8, margin=1),
+    )
+    assert inferred_bounds.frames[0].crop.right == 100
+    assert inferred_bounds.frames[0].crop.bottom == 100
+    assert any(warning.code == "crop_clipped" for warning in inferred_bounds.warnings)
+
+    source_bounds = detect_frames(
+        image,
+        scale=0.9,
+        config=DetectionConfig(
+            expected_strips=1,
+            start_index=1,
+            min_frame_height=8,
+            margin=1,
+            source_width=101,
+            source_height=101,
+        ),
+    )
+
+    assert len(source_bounds.frames) == 1
+    assert source_bounds.frames[0].crop.right == 101
+    assert source_bounds.frames[0].crop.bottom == 101
+    assert source_bounds.warnings == []
+
+
+@pytest.mark.parametrize("scale", [0, -1, np.nan, np.inf, -np.inf])
+def test_detect_frames_rejects_invalid_scale_before_detecting_frames(scale: float):
     image = np.zeros((24, 18, 3), dtype=np.uint16)
 
     with pytest.raises(ValueError, match="Scale must be positive"):
-        detect_frames(image, scale=0, config=DetectionConfig())
+        detect_frames(image, scale=scale, config=DetectionConfig())

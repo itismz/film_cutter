@@ -16,6 +16,8 @@ class DetectionConfig:
     margin: int = 20
     strip_threshold: float = 0.08
     separator_threshold: float = 0.12
+    source_width: int | None = None
+    source_height: int | None = None
 
 
 @dataclass(frozen=True)
@@ -25,13 +27,12 @@ class DetectionResult:
 
 
 def detect_frames(preview: np.ndarray, scale: float, config: DetectionConfig) -> DetectionResult:
-    if scale <= 0:
+    if not math.isfinite(scale) or scale <= 0:
         raise ValueError("Scale must be positive")
 
     gray = _normalize_gray(preview)
     strips = _find_runs(_column_signal(gray) > config.strip_threshold, min_length=max(8, gray.shape[1] // 30))
-    original_width = round(gray.shape[1] / scale)
-    original_height = round(gray.shape[0] / scale)
+    original_width, original_height = _original_bounds(gray.shape[1], gray.shape[0], scale, config)
     warnings: list[FilmWarning] = []
     if len(strips) != config.expected_strips:
         warnings.append(
@@ -150,6 +151,13 @@ def _preview_box_to_original(box: CropBox, scale: float) -> CropBox:
         top=math.floor(box.top / scale),
         right=math.ceil(box.right / scale),
         bottom=math.ceil(box.bottom / scale),
+    )
+
+
+def _original_bounds(preview_width: int, preview_height: int, scale: float, config: DetectionConfig) -> tuple[int, int]:
+    return (
+        config.source_width if config.source_width is not None else round(preview_width / scale),
+        config.source_height if config.source_height is not None else round(preview_height / scale),
     )
 
 
