@@ -16,7 +16,7 @@ exports/
 
 # Superpowers visual companion state
 .superpowers/
+.worktrees/
 
 # macOS
 .DS_Store
-
