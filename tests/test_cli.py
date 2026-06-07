@@ -100,14 +100,32 @@ def test_main_reports_analyze_error_without_traceback(monkeypatch, capsys):
     assert captured.out == ""
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["preview", "runs/001/frames.json", "--no-open"],
-        ["export", "001.tiff", "--frames", "runs/001/frames.json", "--out", "output"],
-    ],
-)
-def test_main_rejects_unimplemented_commands(argv, capsys):
+def test_main_runs_export_command(monkeypatch, capsys):
+    captured = {}
+    written = [Path("output/0001_neg.tiff"), Path("output/0001.tiff")]
+
+    def fake_export_frames(options):
+        captured["options"] = options
+        return written
+
+    monkeypatch.setattr("filmcut.export.export_frames", fake_export_frames)
+
+    exit_code = main(["export", "001.tiff", "--frames", "runs/001/frames.json", "--out", "output"])
+
+    from filmcut.export import ExportOptions
+
+    options = captured["options"]
+    assert exit_code == 0
+    assert isinstance(options, ExportOptions)
+    assert options.source == Path("001.tiff")
+    assert options.frames == Path("runs/001/frames.json")
+    assert options.out_dir == Path("output")
+    assert capsys.readouterr().out == "Wrote 2 files to output\n"
+
+
+def test_main_rejects_unimplemented_commands(capsys):
+    argv = ["preview", "runs/001/frames.json", "--no-open"]
+
     with pytest.raises(SystemExit) as exc_info:
         main(argv)
 

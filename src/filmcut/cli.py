@@ -60,5 +60,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"Wrote {manifest_path}")
         return 0
+    if args.command == "export":
+        from pathlib import Path
+
+        from filmcut.export import ExportOptions, export_frames
+
+        written = export_frames(
+            ExportOptions(source=Path(args.source), frames=Path(args.frames), out_dir=Path(args.out))
+        )
+        print(f"Wrote {len(written)} files to {args.out}")
+        return 0
     parser.error(f"Command is not implemented yet: {args.command}")
     return 2
