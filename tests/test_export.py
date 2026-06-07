@@ -68,6 +68,19 @@ def test_export_frames_rejects_unsafe_output_names_before_writing(tmp_path: Path
     assert not list(tmp_path.rglob("0001.tiff"))
 
 
+def test_export_frames_rejects_empty_output_name_before_writing(tmp_path: Path):
+    source = _write_source(tmp_path)
+    manifest = _manifest(source, [replace(_frame(1), negative_name="")])
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="Invalid output filename"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    _assert_no_tiff_outputs(out_dir)
+
+
 def test_export_frames_rejects_duplicate_resolved_targets_before_writing(tmp_path: Path):
     source = _write_source(tmp_path)
     out_dir = tmp_path / "output"
@@ -119,6 +132,20 @@ def test_export_frames_rejects_source_dimension_mismatch(tmp_path: Path):
     save_manifest(manifest, manifest_path)
 
     with pytest.raises(ExportError, match="Source metadata mismatch"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    _assert_no_tiff_outputs(out_dir)
+
+
+def test_export_frames_rejects_float_source_before_writing_partial_output(tmp_path: Path):
+    source = tmp_path / "float.tiff"
+    tifffile.imwrite(source, np.zeros((8, 10, 3), dtype=np.float32), photometric="rgb")
+    manifest = replace(_manifest(source, [_frame(1)]), bit_depth=32)
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="integer"):
         export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
 
     _assert_no_tiff_outputs(out_dir)

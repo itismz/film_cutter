@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+import tifffile
+
 from filmcut.imaging import TiffMetadata, crop_tiff, read_tiff_metadata, write_positive_tiff
 from filmcut.manifest import load_manifest
 from filmcut.models import CropBox, FilmFrame, FilmManifest
@@ -23,6 +26,7 @@ def export_frames(options: ExportOptions) -> list[Path]:
     manifest = load_manifest(options.frames)
     metadata = read_tiff_metadata(options.source)
     _validate_manifest_source(options, manifest, metadata)
+    _validate_source_dtype(options.source)
     targets = _plan_output_targets(options.out_dir, manifest.frames)
     _validate_frame_crops(manifest.frames, width=metadata.width, height=metadata.height)
 
@@ -73,7 +77,7 @@ def _plan_output_targets(out_dir: Path, frames: list[FilmFrame]) -> list[tuple[P
 
 
 def _validated_output_path(out_dir: Path, resolved_out_dir: Path, name: str) -> Path:
-    if Path(name).is_absolute() or Path(name).name != name or "/" in name or "\\" in name:
+    if not name.strip() or Path(name).is_absolute() or Path(name).name != name or "/" in name or "\\" in name:
         raise ExportError(f"Invalid output filename: {name}")
 
     target = out_dir / name
@@ -83,6 +87,13 @@ def _validated_output_path(out_dir: Path, resolved_out_dir: Path, name: str) -> 
     except ValueError as error:
         raise ExportError(f"Output target escapes output directory: {name}") from error
     return target
+
+
+def _validate_source_dtype(source: Path) -> None:
+    with tifffile.TiffFile(source) as tif:
+        dtype = tif.pages[0].dtype
+    if not np.issubdtype(dtype, np.integer):
+        raise ExportError(f"Source TIFF data must be integer for positive conversion; got {dtype}")
 
 
 def _validate_frame_crops(frames: list[FilmFrame], *, width: int, height: int) -> None:
