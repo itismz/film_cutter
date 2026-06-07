@@ -62,12 +62,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "export":
         from pathlib import Path
+        import sys
 
-        from filmcut.export import ExportOptions, export_frames
+        from filmcut.export import ExportError, ExportOptions, export_frames
 
-        written = export_frames(
-            ExportOptions(source=Path(args.source), frames=Path(args.frames), out_dir=Path(args.out))
-        )
+        try:
+            written = export_frames(
+                ExportOptions(source=Path(args.source), frames=Path(args.frames), out_dir=Path(args.out))
+            )
+        except ExportError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
         print(f"Wrote {len(written)} files to {args.out}")
         return 0
     parser.error(f"Command is not implemented yet: {args.command}")

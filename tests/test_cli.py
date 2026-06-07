@@ -123,6 +123,23 @@ def test_main_runs_export_command(monkeypatch, capsys):
     assert capsys.readouterr().out == "Wrote 2 files to output\n"
 
 
+def test_main_reports_export_error_without_traceback(monkeypatch, capsys):
+    from filmcut.export import ExportError
+
+    def fake_export_frames(options):
+        raise ExportError("Invalid manifest")
+
+    monkeypatch.setattr("filmcut.export.export_frames", fake_export_frames)
+
+    exit_code = main(["export", "001.tiff", "--frames", "runs/001/frames.json", "--out", "output"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Invalid manifest" in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
+
+
 def test_main_rejects_unimplemented_commands(capsys):
     argv = ["preview", "runs/001/frames.json", "--no-open"]
 
