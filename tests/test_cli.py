@@ -155,11 +155,18 @@ def test_main_reports_invalid_export_manifest_without_traceback(tmp_path: Path, 
     assert captured.out == ""
 
 
-def test_main_rejects_unimplemented_commands(capsys):
-    argv = ["preview", "runs/001/frames.json", "--no-open"]
+def test_main_runs_preview_command(monkeypatch, capsys):
+    captured = {}
+    html_path = Path("runs/001/preview.html")
 
-    with pytest.raises(SystemExit) as exc_info:
-        main(argv)
+    def fake_write_preview_html(frames):
+        captured["frames"] = frames
+        return html_path
 
-    assert exc_info.value.code == 2
-    assert "not implemented" in capsys.readouterr().err
+    monkeypatch.setattr("filmcut.preview.write_preview_html", fake_write_preview_html)
+
+    exit_code = main(["preview", "runs/001/frames.json", "--no-open"])
+
+    assert exit_code == 0
+    assert captured["frames"] == Path("runs/001/frames.json")
+    assert capsys.readouterr().out == f"Wrote {html_path}\n"

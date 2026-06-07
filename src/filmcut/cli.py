@@ -75,5 +75,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"Wrote {len(written)} files to {args.out}")
         return 0
+    if args.command == "preview":
+        from pathlib import Path
+
+        from filmcut.preview import write_preview_html
+
+        html_path = write_preview_html(Path(args.frames))
+        print(f"Wrote {html_path}")
+        if not args.no_open:
+            print("Open the preview file in a browser to inspect detected frames.")
+        return 0
     parser.error(f"Command is not implemented yet: {args.command}")
     return 2
