@@ -81,6 +81,20 @@ def test_export_frames_rejects_empty_output_name_before_writing(tmp_path: Path):
     _assert_no_tiff_outputs(out_dir)
 
 
+@pytest.mark.parametrize("negative_name", [None, 123])
+def test_export_frames_rejects_non_string_output_name_before_writing(tmp_path: Path, negative_name):
+    source = _write_source(tmp_path)
+    manifest = _manifest(source, [replace(_frame(1), negative_name=negative_name)])
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="Invalid output filename"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    _assert_no_tiff_outputs(out_dir)
+
+
 def test_export_frames_rejects_duplicate_resolved_targets_before_writing(tmp_path: Path):
     source = _write_source(tmp_path)
     out_dir = tmp_path / "output"
@@ -151,11 +165,39 @@ def test_export_frames_rejects_float_source_before_writing_partial_output(tmp_pa
     _assert_no_tiff_outputs(out_dir)
 
 
+def test_export_frames_rejects_signed_integer_source_before_writing_partial_output(tmp_path: Path):
+    source = tmp_path / "signed.tiff"
+    tifffile.imwrite(source, np.zeros((8, 10, 3), dtype=np.int16))
+    manifest = _manifest(source, [_frame(1)])
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="unsigned integer"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    _assert_no_tiff_outputs(out_dir)
+
+
 def test_export_frames_rejects_source_path_mismatch_when_both_paths_resolve(tmp_path: Path):
     source = _write_source(tmp_path)
     other_source = tmp_path / "other.tiff"
     tifffile.imwrite(other_source, np.zeros((8, 10, 3), dtype=np.uint16))
     manifest = _manifest(other_source, [_frame(1)])
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="Source path mismatch"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    _assert_no_tiff_outputs(out_dir)
+
+
+def test_export_frames_rejects_unresolved_manifest_source_path_before_writing(tmp_path: Path):
+    source = _write_source(tmp_path)
+    missing_source = tmp_path / "missing-same-shape.tiff"
+    manifest = _manifest(missing_source, [_frame(1)])
     manifest_path = tmp_path / "frames.json"
     out_dir = tmp_path / "output"
     save_manifest(manifest, manifest_path)

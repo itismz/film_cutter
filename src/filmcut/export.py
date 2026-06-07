@@ -51,11 +51,11 @@ def _validate_manifest_source(options: ExportOptions, manifest: FilmManifest, me
             f"manifest expects {manifest.source_width}x{manifest.source_height} {manifest.bit_depth}-bit"
         )
 
+    source_path = options.source.resolve(strict=True)
     try:
-        source_path = options.source.resolve(strict=True)
         manifest_source_path = Path(manifest.source_path).resolve(strict=True)
-    except OSError:
-        return
+    except OSError as error:
+        raise ExportError(f"Source path mismatch: manifest source path cannot be resolved: {manifest.source_path}") from error
     if source_path != manifest_source_path:
         raise ExportError(f"Source path mismatch: {source_path} does not match {manifest_source_path}")
 
@@ -77,6 +77,8 @@ def _plan_output_targets(out_dir: Path, frames: list[FilmFrame]) -> list[tuple[P
 
 
 def _validated_output_path(out_dir: Path, resolved_out_dir: Path, name: str) -> Path:
+    if not isinstance(name, str):
+        raise ExportError(f"Invalid output filename: {name}")
     if not name.strip() or Path(name).is_absolute() or Path(name).name != name or "/" in name or "\\" in name:
         raise ExportError(f"Invalid output filename: {name}")
 
@@ -92,8 +94,8 @@ def _validated_output_path(out_dir: Path, resolved_out_dir: Path, name: str) -> 
 def _validate_source_dtype(source: Path) -> None:
     with tifffile.TiffFile(source) as tif:
         dtype = tif.pages[0].dtype
-    if not np.issubdtype(dtype, np.integer):
-        raise ExportError(f"Source TIFF data must be integer for positive conversion; got {dtype}")
+    if not np.issubdtype(dtype, np.unsignedinteger):
+        raise ExportError(f"Source TIFF data must be unsigned integer for positive conversion; got {dtype}")
 
 
 def _validate_frame_crops(frames: list[FilmFrame], *, width: int, height: int) -> None:
