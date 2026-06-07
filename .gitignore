@@ -15,6 +15,7 @@ build/
 runs/
 output/
 exports/
+scratch/
 
 # Superpowers visual companion state
 .superpowers/

@@ -1,4 +1,6 @@
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -35,6 +37,20 @@ def test_preview_parser_accepts_manifest_path():
 def test_parser_rejects_missing_command():
     with pytest.raises(SystemExit):
         build_parser().parse_args([])
+
+
+def test_module_help_prints_usage_with_subcommands():
+    result = subprocess.run(
+        [sys.executable, "-m", "filmcut.cli", "--help"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "usage:" in result.stdout
+    assert "analyze" in result.stdout
+    assert "preview" in result.stdout
+    assert "export" in result.stdout
 
 
 def test_main_runs_analyze_command(monkeypatch, capsys, tmp_path):
