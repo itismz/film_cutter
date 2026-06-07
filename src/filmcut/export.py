@@ -78,6 +78,7 @@ def _plan_output_targets(out_dir: Path, frames: list[FilmFrame]) -> list[tuple[P
     resolved_out_dir = out_dir.resolve(strict=False)
     seen: set[str] = set()
     targets: list[tuple[Path, Path]] = []
+    all_targets: list[Path] = []
     for frame in frames:
         negative_path = _validated_output_path(out_dir, resolved_out_dir, frame.negative_name)
         positive_path = _validated_output_path(out_dir, resolved_out_dir, frame.positive_name)
@@ -87,7 +88,11 @@ def _plan_output_targets(out_dir: Path, frames: list[FilmFrame]) -> list[tuple[P
             if target_key in seen:
                 raise ExportError(f"Duplicate output target: {target.name}")
             seen.add(target_key)
+            all_targets.append(target)
         targets.append((negative_path, positive_path))
+    for target in all_targets:
+        if target.exists() or target.is_symlink():
+            raise ExportError(f"Output target already exists: {target.name}")
     return targets
 
 

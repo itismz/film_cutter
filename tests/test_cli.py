@@ -116,6 +116,16 @@ def test_main_reports_analyze_error_without_traceback(monkeypatch, capsys):
     assert captured.out == ""
 
 
+def test_main_reports_missing_analyze_source_without_traceback(tmp_path: Path, capsys):
+    exit_code = main(["analyze", str(tmp_path / "missing.tiff"), "--out", str(tmp_path / "run")])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Cannot read source TIFF" in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
+
+
 def test_main_runs_export_command(monkeypatch, capsys):
     captured = {}
     written = [Path("output/0001_neg.tiff"), Path("output/0001.tiff")]

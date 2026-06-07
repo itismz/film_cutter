@@ -134,6 +134,23 @@ def test_export_frames_rejects_case_insensitive_duplicate_targets_before_writing
     _assert_no_tiff_outputs(out_dir)
 
 
+def test_export_frames_rejects_existing_output_file_before_writing(tmp_path: Path):
+    source = _write_source(tmp_path)
+    manifest = _manifest(source, [_frame(1)])
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    out_dir.mkdir()
+    existing = out_dir / "0001_neg.tiff"
+    existing.write_bytes(b"do-not-overwrite")
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="Output target already exists"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    assert existing.read_bytes() == b"do-not-overwrite"
+    assert not (out_dir / "0001.tiff").exists()
+
+
 def test_export_frames_rejects_invalid_crop_before_writing_partial_output(tmp_path: Path):
     source = _write_source(tmp_path)
     manifest = _manifest(source, [_frame(1), _frame(2, crop=CropBox(left=3, top=0, right=3, bottom=4))])
@@ -278,6 +295,35 @@ def test_export_frames_reports_missing_source_as_export_error(tmp_path: Path):
         export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
 
     _assert_no_tiff_outputs(out_dir)
+
+
+def test_export_frames_accepts_manifest_created_with_relative_source_from_different_cwd(
+    tmp_path: Path,
+    monkeypatch,
+):
+    source = tmp_path / "scan.tiff"
+    out_dir = tmp_path / "output"
+    tifffile.imwrite(source, make_two_strip_negative_scan())
+    monkeypatch.chdir(tmp_path)
+    manifest_path = analyze_source(
+        AnalyzeOptions(
+            source=Path("scan.tiff"),
+            out_dir=Path("run"),
+            expected_strips=2,
+            start_index=1,
+            min_frame_height=35,
+            margin=2,
+            strip_threshold=0.08,
+            separator_threshold=0.12,
+            preview_max_size=240,
+        )
+    )
+
+    written = export_frames(ExportOptions(source=source, frames=tmp_path / manifest_path, out_dir=out_dir))
+
+    assert out_dir.joinpath("0001_neg.tiff").exists()
+    assert out_dir.joinpath("0001.tiff").exists()
+    assert len(written) == 12
 
 
 def _assert_no_tiff_outputs(out_dir: Path) -> None:

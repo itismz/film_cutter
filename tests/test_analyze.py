@@ -121,6 +121,39 @@ def test_analyze_source_removes_stale_outputs_when_rerun_detects_no_frames(tmp_p
     assert not (out_dir / "overlay.png").exists()
 
 
+@pytest.mark.parametrize("source_name, contents", [("missing.tiff", None), ("not-tiff.txt", b"not a tiff")])
+def test_analyze_source_reports_unreadable_source_and_removes_stale_outputs(
+    tmp_path: Path,
+    source_name: str,
+    contents: bytes | None,
+):
+    out_dir = tmp_path / "runs" / "scan"
+    out_dir.mkdir(parents=True)
+    out_dir.joinpath("frames.json").write_text("stale", encoding="utf-8")
+    out_dir.joinpath("overlay.png").write_bytes(b"stale")
+    source = tmp_path / source_name
+    if contents is not None:
+        source.write_bytes(contents)
+
+    with pytest.raises(AnalyzeError, match="Cannot read source TIFF"):
+        analyze_source(
+            AnalyzeOptions(
+                source=source,
+                out_dir=out_dir,
+                expected_strips=2,
+                start_index=1,
+                min_frame_height=35,
+                margin=2,
+                strip_threshold=0.08,
+                separator_threshold=0.12,
+                preview_max_size=80,
+            )
+        )
+
+    assert not (out_dir / "frames.json").exists()
+    assert not (out_dir / "overlay.png").exists()
+
+
 def test_analyze_source_uses_source_dimensions_for_downsampled_crops(tmp_path: Path):
     source = tmp_path / "edge.tiff"
     out_dir = tmp_path / "runs" / "edge"

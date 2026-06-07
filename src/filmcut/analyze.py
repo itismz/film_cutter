@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import tifffile
+
 from filmcut.detection import DetectionConfig, detect_frames
 from filmcut.imaging import draw_overlay, read_preview_array, read_tiff_metadata, save_preview_png
 from filmcut.manifest import save_manifest
@@ -28,11 +30,16 @@ class AnalyzeOptions:
 
 def analyze_source(options: AnalyzeOptions) -> Path:
     options.out_dir.mkdir(parents=True, exist_ok=True)
-    metadata = read_tiff_metadata(options.source)
-    preview, scale = read_preview_array(options.source, options.preview_max_size)
     preview_path = options.out_dir / "preview.png"
     overlay_path = options.out_dir / "overlay.png"
     manifest_path = options.out_dir / "frames.json"
+    try:
+        source_path = options.source.resolve(strict=True)
+        metadata = read_tiff_metadata(source_path)
+        preview, scale = read_preview_array(source_path, options.preview_max_size)
+    except (OSError, ValueError, tifffile.TiffFileError) as error:
+        _remove_detection_outputs(manifest_path, overlay_path)
+        raise AnalyzeError(f"Cannot read source TIFF: {options.source}") from error
     save_preview_png(preview, preview_path)
 
     params = DetectionParams(
@@ -59,13 +66,12 @@ def analyze_source(options: AnalyzeOptions) -> Path:
         ),
     )
     if not result.frames:
-        manifest_path.unlink(missing_ok=True)
-        overlay_path.unlink(missing_ok=True)
+        _remove_detection_outputs(manifest_path, overlay_path)
         raise AnalyzeError("No usable frames detected")
 
     draw_overlay(preview, result.frames, overlay_path)
     manifest = FilmManifest(
-        source_path=str(options.source),
+        source_path=str(source_path),
         source_width=metadata.width,
         source_height=metadata.height,
         bit_depth=metadata.bit_depth,
@@ -76,3 +82,8 @@ def analyze_source(options: AnalyzeOptions) -> Path:
     )
     save_manifest(manifest, manifest_path)
     return manifest_path
+
+
+def _remove_detection_outputs(manifest_path: Path, overlay_path: Path) -> None:
+    manifest_path.unlink(missing_ok=True)
+    overlay_path.unlink(missing_ok=True)
