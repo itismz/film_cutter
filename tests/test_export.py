@@ -138,6 +138,19 @@ def test_export_frames_rejects_out_of_bounds_crop_before_writing_partial_output(
     _assert_no_tiff_outputs(out_dir)
 
 
+def test_export_frames_rejects_float_crop_coordinate_before_writing_partial_output(tmp_path: Path):
+    source = _write_source(tmp_path)
+    manifest = _manifest(source, [_frame(1), _frame(2, crop=CropBox(left=0.5, top=0, right=4, bottom=4))])
+    manifest_path = tmp_path / "frames.json"
+    out_dir = tmp_path / "output"
+    save_manifest(manifest, manifest_path)
+
+    with pytest.raises(ExportError, match="Invalid crop coordinate"):
+        export_frames(ExportOptions(source=source, frames=manifest_path, out_dir=out_dir))
+
+    _assert_no_tiff_outputs(out_dir)
+
+
 def test_export_frames_rejects_source_dimension_mismatch(tmp_path: Path):
     source = _write_source(tmp_path)
     manifest = replace(_manifest(source, [_frame(1)]), source_width=11)

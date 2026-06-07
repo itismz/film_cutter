@@ -104,6 +104,10 @@ def _validate_frame_crops(frames: list[FilmFrame], *, width: int, height: int) -
 
 
 def _validate_crop(index: int, crop: CropBox, *, width: int, height: int) -> None:
+    for coordinate in ("left", "top", "right", "bottom"):
+        value = getattr(crop, coordinate)
+        if type(value) is not int:
+            raise ExportError(f"Invalid crop coordinate for frame {index:04d}: {coordinate}={value!r}")
     if crop.width <= 0 or crop.height <= 0:
         raise ExportError(f"Invalid crop for frame {index:04d}: {crop}")
     if crop.left < 0 or crop.top < 0 or crop.right > width or crop.bottom > height:
