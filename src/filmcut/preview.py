@@ -7,6 +7,10 @@ from filmcut.manifest import load_manifest
 from filmcut.models import FilmManifest
 
 
+class PreviewError(RuntimeError):
+    pass
+
+
 def build_preview_html(manifest: FilmManifest, image_src: str) -> str:
     frame_rows = "\n".join(
         f"<tr><td>{frame.index:04d}</td><td>{frame.strip_index}</td>"
@@ -48,8 +52,18 @@ def build_preview_html(manifest: FilmManifest, image_src: str) -> str:
 
 def write_preview_html(frames_path: str | Path) -> Path:
     manifest_path = Path(frames_path)
-    manifest = load_manifest(manifest_path)
-    image_src = Path(manifest.preview_path).name
+    manifest = _load_preview_manifest(manifest_path)
+    image_src = "overlay.png"
     html_path = manifest_path.parent / "preview.html"
-    html_path.write_text(build_preview_html(manifest, image_src=image_src), encoding="utf-8")
+    try:
+        html_path.write_text(build_preview_html(manifest, image_src=image_src), encoding="utf-8")
+    except OSError as error:
+        raise PreviewError(f"Cannot write preview HTML: {html_path}") from error
     return html_path
+
+
+def _load_preview_manifest(path: Path) -> FilmManifest:
+    try:
+        return load_manifest(path)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise PreviewError(f"Invalid frame manifest: {path}") from error

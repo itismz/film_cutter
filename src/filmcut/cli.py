@@ -77,10 +77,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "preview":
         from pathlib import Path
+        import sys
 
-        from filmcut.preview import write_preview_html
+        from filmcut.preview import PreviewError, write_preview_html
 
-        html_path = write_preview_html(Path(args.frames))
+        try:
+            html_path = write_preview_html(Path(args.frames))
+        except PreviewError as error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
         print(f"Wrote {html_path}")
         if not args.no_open:
             print("Open the preview file in a browser to inspect detected frames.")

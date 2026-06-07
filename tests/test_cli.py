@@ -170,3 +170,16 @@ def test_main_runs_preview_command(monkeypatch, capsys):
     assert exit_code == 0
     assert captured["frames"] == Path("runs/001/frames.json")
     assert capsys.readouterr().out == f"Wrote {html_path}\n"
+
+
+def test_main_reports_invalid_preview_manifest_without_traceback(tmp_path: Path, capsys):
+    frames = tmp_path / "frames.json"
+    frames.write_text("{not-json", encoding="utf-8")
+
+    exit_code = main(["preview", str(frames), "--no-open"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Invalid frame manifest" in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
