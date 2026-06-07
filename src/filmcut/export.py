@@ -23,8 +23,8 @@ class ExportOptions:
 
 
 def export_frames(options: ExportOptions) -> list[Path]:
-    manifest = load_manifest(options.frames)
-    metadata = read_tiff_metadata(options.source)
+    manifest = _load_export_manifest(options.frames)
+    metadata = _read_export_metadata(options.source)
     _validate_manifest_source(options, manifest, metadata)
     _validate_source_dtype(options.source)
     targets = _plan_output_targets(options.out_dir, manifest.frames)
@@ -37,6 +37,20 @@ def export_frames(options: ExportOptions) -> list[Path]:
         write_positive_tiff(options.source, frame.crop, positive_path)
         written.extend([negative_path, positive_path])
     return written
+
+
+def _load_export_manifest(path: Path) -> FilmManifest:
+    try:
+        return load_manifest(path)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ExportError(f"Invalid frame manifest: {path}") from error
+
+
+def _read_export_metadata(source: Path) -> TiffMetadata:
+    try:
+        return read_tiff_metadata(source)
+    except (OSError, ValueError, tifffile.TiffFileError) as error:
+        raise ExportError(f"Cannot read source TIFF: {source}") from error
 
 
 def _validate_manifest_source(options: ExportOptions, manifest: FilmManifest, metadata: TiffMetadata) -> None:
@@ -62,16 +76,17 @@ def _validate_manifest_source(options: ExportOptions, manifest: FilmManifest, me
 
 def _plan_output_targets(out_dir: Path, frames: list[FilmFrame]) -> list[tuple[Path, Path]]:
     resolved_out_dir = out_dir.resolve(strict=False)
-    seen: set[Path] = set()
+    seen: set[str] = set()
     targets: list[tuple[Path, Path]] = []
     for frame in frames:
         negative_path = _validated_output_path(out_dir, resolved_out_dir, frame.negative_name)
         positive_path = _validated_output_path(out_dir, resolved_out_dir, frame.positive_name)
         for target in (negative_path, positive_path):
             resolved_target = target.resolve(strict=False)
-            if resolved_target in seen:
+            target_key = str(resolved_target).casefold()
+            if target_key in seen:
                 raise ExportError(f"Duplicate output target: {target.name}")
-            seen.add(resolved_target)
+            seen.add(target_key)
         targets.append((negative_path, positive_path))
     return targets
 

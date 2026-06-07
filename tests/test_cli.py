@@ -140,6 +140,21 @@ def test_main_reports_export_error_without_traceback(monkeypatch, capsys):
     assert captured.out == ""
 
 
+def test_main_reports_invalid_export_manifest_without_traceback(tmp_path: Path, capsys):
+    source = tmp_path / "source.tiff"
+    frames = tmp_path / "frames.json"
+    source.write_bytes(b"not a real tiff")
+    frames.write_text("{not-json", encoding="utf-8")
+
+    exit_code = main(["export", str(source), "--frames", str(frames), "--out", str(tmp_path / "output")])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "Invalid frame manifest" in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
+
+
 def test_main_rejects_unimplemented_commands(capsys):
     argv = ["preview", "runs/001/frames.json", "--no-open"]
 
